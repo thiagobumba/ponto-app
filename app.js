@@ -65,7 +65,8 @@ function render() {
   $("todayEmpty").style.display = today.length ? "none" : "";
   $("todayList").innerHTML = today.map((p) => `
     <li><span>${p.type}${p.lat ? `<span class="meta">Localização registrada</span>` : ""}</span>
-    <span class="time">${fmtTime(p.ts)}</span></li>`).join("");
+    <span class="time">${fmtTime(p.ts)}</span>
+    <button type="button" class="ghost edit-btn" data-edit="${p.id}">Editar</button></li>`).join("");
 
   const recent = [...state.punches].sort((a, b) => b.ts - a.ts).slice(0, 30);
   $("historyEmpty").style.display = recent.length ? "none" : "";
