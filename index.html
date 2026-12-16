@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0071e3">
+<title>Ponto — Batida de ponto</title>
+<meta name="description" content="Protótipo de batida de ponto de funcionários: entrada, almoço, volta e saída, com histórico e exportação CSV.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<main class="app">
+  <header class="hero">
+    <p class="eyebrow">Protótipo MVP</p>
+    <h1>Ponto</h1>
+    <p class="clock" id="clock" aria-label="Hora atual">--:--:--</p>
+    <p class="date" id="date"></p>
+  </header>
+
+  <section class="card" aria-labelledby="quem">
+    <h2 id="quem">Quem está batendo o ponto?</h2>
+    <div class="employees" id="employees" role="listbox" aria-label="Funcionários"></div>
+
+    <label class="field">
+      <span>PIN de 4 dígitos</span>
+      <input id="pin" type="password" inputmode="numeric" autocomplete="off"
+             maxlength="4" pattern="[0-9]{4}" placeholder="••••" aria-describedby="pin-hint">
+    </label>
+    <p class="hint" id="pin-hint">Funcionários de demonstração mostram o PIN no cartão. Troque ao cadastrar a equipe real.</p>
+
+    <label class="check">
+      <input type="checkbox" id="geo">
+      <span>Incluir localização nesta batida (opcional)</span>
+    </label>
+
+    <button class="punch" id="punchBtn" type="button">Registrar entrada</button>
+    <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+  </section>
+
+  <section class="card" aria-labelledby="hoje">
+    <div class="row">
+      <h2 id="hoje">Hoje</h2>
+      <p class="total" id="workedToday"></p>
+    </div>
+    <ol class="timeline" id="todayList"></ol>
+    <p class="empty" id="todayEmpty">Nenhuma batida hoje para o funcionário selecionado.</p>
+  </section>
+
+  <section class="card" aria-labelledby="historico">
+    <div class="row">
+      <h2 id="historico">Histórico recente</h2>
+      <button class="ghost" id="exportBtn" type="button">Exportar CSV</button>
+    </div>
+    <ul class="history" id="historyList"></ul>
+    <p class="empty" id="historyEmpty">Ainda não há batidas registradas neste aparelho.</p>
+  </section>
+
+  <section class="card" aria-labelledby="cadastro">
+    <h2 id="cadastro">Cadastrar funcionário</h2>
+    <form id="addForm">
+      <label class="field"><span>Nome</span>
+        <input id="newName" required maxlength="60" placeholder="Nome completo" autocomplete="off">
+      </label>
+      <label class="field"><span>Cargo (opcional)</span>
+        <input id="newRole" maxlength="40" placeholder="Ex.: Operador" autocomplete="off">
+      </label>
+      <label class="field"><span>PIN de 4 dígitos</span>
+        <input id="newPin" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" autocomplete="off">
+      </label>
+      <button class="secondary" type="submit">Adicionar funcionário</button>
+    </form>
+    <button class="danger-ghost" id="resetBtn" type="button">Apagar dados deste protótipo</button>
+  </section>
+
+  <footer>
+    <p>Protótipo: os dados ficam salvos <strong>só neste aparelho/navegador</strong> e não valem como ponto oficial. A versão real terá login, banco de dados central e painel do gestor.</p>
+  </footer>
+</main>
+<script src="app.js"></script>
+</body>
+</html>
