@@ -25,8 +25,10 @@ const nextType = () => SEQUENCE[todayPunches().length % SEQUENCE.length] +
 function tick() {
   const now = new Date();
   $("clock").textContent = fmtTime(now.getTime());
-  $("date").textContent = now.toLocaleDateString("pt-BR",
+  const dateTxt = now.toLocaleDateString("pt-BR",
     { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
+  $("date").textContent = dateTxt;
+  $("nowLine").textContent = `Agora: ${dateTxt} · ${fmtTime(now.getTime())}`;
 }
 setInterval(tick, 1000); tick();
 
@@ -52,10 +54,10 @@ function render() {
     <button type="button" class="employee" role="option" data-id="${e.id}"
       aria-selected="${e.id === selectedId}">
       <strong>${esc(e.name)}</strong>
-      <span>${esc(e.role || "Funcionário")}${e.demo ? ` · PIN ${e.pin}` : ""}</span>
+      <span>${esc(e.role || "Funcionário")}</span>
     </button>`).join("") : `<p class="empty">Nenhum funcionário cadastrado ainda. Use o formulário abaixo.</p>`;
   document.querySelectorAll(".employee").forEach((b) =>
-    b.addEventListener("click", () => { selectedId = b.dataset.id; $("pin").value = ""; feedback("", true); render(); }));
+    b.addEventListener("click", () => { selectedId = b.dataset.id; feedback("", true); render(); }));
 
   const today = todayPunches();
   $("punchBtn").textContent = `Registrar ${nextType().toLowerCase()}`;
@@ -71,8 +73,11 @@ function render() {
     const e = state.employees.find((x) => x.id === p.employeeId);
     return `<li><span>${esc(e ? e.name : "—")} · ${p.type}
       <span class="meta">${fmtDay(p.ts)} · comprovante ${p.receipt}</span></span>
-      <span class="time">${fmtTime(p.ts)}</span></li>`;
+      <span class="time">${fmtTime(p.ts)}</span>
+      <button type="button" class="ghost edit-btn" data-edit="${p.id}">Editar</button></li>`;
   }).join("");
+  document.querySelectorAll("[data-edit]").forEach((b) =>
+    b.addEventListener("click", () => startEdit(b.dataset.edit)));
 }
 
 function getPosition() {
@@ -87,7 +92,6 @@ function getPosition() {
 $("punchBtn").addEventListener("click", async () => {
   const e = employee();
   if (!e) return feedback("Cadastre um funcionário primeiro.", false);
-  if ($("pin").value !== e.pin) return feedback(`PIN incorreto para ${e.name}.`, false);
   const last = todayPunches().at(-1);
   if (last && Date.now() - last.ts < 60000)
     return feedback("Batida registrada há menos de 1 minuto. Aguarde para bater de novo.", false);
@@ -99,18 +103,17 @@ $("punchBtn").addEventListener("click", async () => {
   const punch = { id: crypto.randomUUID(), employeeId: e.id, type: nextType(), ts, ...coords,
     receipt: (ts.toString(36) + e.id).toUpperCase().slice(-8) };
   state.punches.push(punch); save();
-  $("pin").value = "";
   btn.disabled = false;
-  feedback(`✓ ${punch.type} de ${e.name} às ${fmtTime(ts)} · comprovante ${punch.receipt}` +
+  feedback(`✓ ${punch.type} de ${e.name} em ${fmtDay(ts)} às ${fmtTime(ts)} · comprovante ${punch.receipt}` +
     ($("geo").checked && !coords.lat ? " (sem localização)" : ""), true);
   render();
 });
 
 $("addForm").addEventListener("submit", (ev) => {
   ev.preventDefault();
-  const name = $("newName").value.trim(), pin = $("newPin").value.trim();
-  if (!name || !/^\d{4}$/.test(pin)) return feedback("Informe nome e PIN de 4 dígitos.", false);
-  const e = { id: crypto.randomUUID(), name, role: $("newRole").value.trim(), pin };
+  const name = $("newName").value.trim();
+  if (!name) return feedback("Informe o nome.", false);
+  const e = { id: crypto.randomUUID(), name, role: $("newRole").value.trim() };
   state.employees.push(e); selectedId = e.id; save();
   ev.target.reset(); feedback(`✓ ${name} cadastrado(a) e selecionado(a).`, true); render();
 });
@@ -135,5 +138,55 @@ $("resetBtn").addEventListener("click", () => {
   feedback("Dados do protótipo apagados.", true); render();
 });
 
-render();
+
+function resetEditForm() {
+  $("editId").value = "";
+  $("editDate").value = dayKey(new Date());
+  $("editTime").value = new Date().toLocaleTimeString("en-GB",
+    { hour: "2-digit", minute: "2-digit", timeZone: "America/Sao_Paulo" });
+  $("editType").value = nextType().replace(" (extra)", "");
+  $("editSubmit").textContent = "Inserir batida que faltou";
+  $("editCancel").hidden = true; $("editDelete").hidden = true;
+}
+function startEdit(id) {
+  const p = state.punches.find((x) => x.id === id);
+  if (!p) return;
+  selectedId = p.employeeId;
+  $("editId").value = p.id;
+  $("editDate").value = dayKey(new Date(p.ts));
+  $("editTime").value = new Date(p.ts).toLocaleTimeString("en-GB",
+    { hour: "2-digit", minute: "2-digit", second: "2-digit", timeZone: "America/Sao_Paulo" });
+  $("editType").value = p.type.replace(" (extra)", "");
+  $("editSubmit").textContent = "Salvar alteração";
+  $("editCancel").hidden = false; $("editDelete").hidden = false;
+  render();
+  $("corrigir").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+$("editForm").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  const e = employee();
+  if (!e) return feedback("Cadastre um funcionário primeiro.", false);
+  const ts = new Date(`${$("editDate").value}T${$("editTime").value}`).getTime();
+  if (!ts) return feedback("Data ou hora inválida.", false);
+  const id = $("editId").value, type = $("editType").value;
+  if (id) {
+    const p = state.punches.find((x) => x.id === id);
+    if (p) { p.ts = ts; p.type = type; p.employeeId = e.id; }
+    feedback(`✓ Batida alterada: ${type} de ${e.name} em ${fmtDay(ts)} às ${fmtTime(ts)}.`, true);
+  } else {
+    state.punches.push({ id: crypto.randomUUID(), employeeId: e.id, type, ts,
+      receipt: (ts.toString(36) + "M").toUpperCase().slice(-8) });
+    feedback(`✓ Batida inserida: ${type} de ${e.name} em ${fmtDay(ts)} às ${fmtTime(ts)}.`, true);
+  }
+  save(); resetEditForm(); render();
+});
+$("editCancel").addEventListener("click", resetEditForm);
+$("editDelete").addEventListener("click", () => {
+  const id = $("editId").value;
+  if (!id || !confirm("Apagar esta batida?")) return;
+  state.punches = state.punches.filter((p) => p.id !== id);
+  save(); resetEditForm(); feedback("Batida apagada.", true); render();
+});
+
+render(); resetEditForm();
 setInterval(render, 60000); // atualiza "em andamento" e vira o dia sem recarregar

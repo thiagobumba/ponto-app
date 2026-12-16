@@ -23,18 +23,13 @@
     <h2 id="quem">Quem está batendo o ponto?</h2>
     <div class="employees" id="employees" role="listbox" aria-label="Funcionários"></div>
 
-    <label class="field">
-      <span>PIN de 4 dígitos</span>
-      <input id="pin" type="password" inputmode="numeric" autocomplete="off"
-             maxlength="4" pattern="[0-9]{4}" placeholder="••••" aria-describedby="pin-hint">
-    </label>
-    <p class="hint" id="pin-hint">Cada funcionário usa o PIN cadastrado para ele. Não compartilhe seu PIN.</p>
 
     <label class="check">
       <input type="checkbox" id="geo">
       <span>Incluir localização nesta batida (opcional)</span>
     </label>
 
+    <p class="now" id="nowLine"></p>
     <button class="punch" id="punchBtn" type="button">Registrar entrada</button>
     <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
   </section>
@@ -46,6 +41,25 @@
     </div>
     <ol class="timeline" id="todayList"></ol>
     <p class="empty" id="todayEmpty">Nenhuma batida hoje para o funcionário selecionado.</p>
+  </section>
+
+  <section class="card" aria-labelledby="corrigir">
+    <h2 id="corrigir">Corrigir ou inserir batida</h2>
+    <p class="hint">Esqueceu de bater ou bateu errado? Ajuste aqui para o funcionário selecionado. Toque em <strong>Editar</strong> numa batida de hoje para alterar, ou preencha para inserir a que faltou.</p>
+    <form id="editForm">
+      <input type="hidden" id="editId">
+      <label class="field"><span>Data</span><input id="editDate" type="date" required></label>
+      <label class="field"><span>Hora</span><input id="editTime" type="time" step="1" required></label>
+      <label class="field"><span>Tipo</span>
+        <select id="editType">
+          <option>Entrada</option><option>Saída para almoço</option>
+          <option>Volta do almoço</option><option>Saída</option>
+        </select>
+      </label>
+      <button class="secondary" id="editSubmit" type="submit">Inserir batida que faltou</button>
+      <button class="ghost" id="editCancel" type="button" hidden>Cancelar edição</button>
+      <button class="danger-ghost" id="editDelete" type="button" hidden>Apagar esta batida</button>
+    </form>
   </section>
 
   <section class="card" aria-labelledby="historico">
@@ -65,9 +79,6 @@
       </label>
       <label class="field"><span>Cargo (opcional)</span>
         <input id="newRole" maxlength="40" placeholder="Ex.: Operador" autocomplete="off">
-      </label>
-      <label class="field"><span>PIN de 4 dígitos</span>
-        <input id="newPin" required inputmode="numeric" maxlength="4" pattern="[0-9]{4}" placeholder="1234" autocomplete="off">
       </label>
       <button class="secondary" type="submit">Adicionar funcionário</button>
     </form>
