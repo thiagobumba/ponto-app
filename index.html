@@ -19,6 +19,14 @@
     <p class="date" id="date"></p>
   </header>
 
+  <nav class="tabs" role="tablist" aria-label="Abas">
+    <button type="button" role="tab" id="tabBtnPonto" aria-selected="true">Ponto</button>
+    <button type="button" role="tab" id="tabBtnRelatorio" aria-selected="false">Relatório</button>
+  </nav>
+  <p class="sync" id="syncStatus" role="status">Carregando registros…</p>
+
+  <div id="tabPonto">
+
   <section class="card" aria-labelledby="quem">
     <h2 id="quem">Quem está batendo o ponto?</h2>
     <div class="employees" id="employees" role="listbox" aria-label="Funcionários"></div>
@@ -85,8 +93,33 @@
     <button class="danger-ghost" id="resetBtn" type="button">Apagar dados deste protótipo</button>
   </section>
 
+
+  </div>
+
+  <div id="tabRelatorio" hidden>
+  <section class="card" aria-labelledby="relatorio">
+    <h2 id="relatorio">Relatório</h2>
+    <div class="segmented" role="group" aria-label="Período">
+      <button type="button" data-period="diario" aria-pressed="false">Diário</button>
+      <button type="button" data-period="semanal" aria-pressed="false">Semanal</button>
+      <button type="button" data-period="mensal" aria-pressed="true">Mensal</button>
+    </div>
+    <label class="field"><span>Data de referência</span>
+      <input id="reportDate" type="date">
+    </label>
+    <label class="field"><span>Funcionário</span>
+      <select id="reportEmployee"><option value="">Todos</option></select>
+    </label>
+    <p class="report-range" id="reportRange"></p>
+    <div class="report-summary" id="reportSummary"></div>
+    <ul class="history" id="reportList"></ul>
+    <p class="empty" id="reportEmpty">Nenhuma batida neste período.</p>
+    <button class="secondary" id="exportReportBtn" type="button">Exportar relatório em CSV</button>
+  </section>
+  </div>
+
   <footer>
-    <p>Protótipo: os dados ficam salvos <strong>só neste aparelho/navegador</strong> e não valem como ponto oficial. A versão real terá login, banco de dados central e painel do gestor.</p>
+    <p>Protótipo: os registros ficam salvos <strong>no servidor do site (Netlify)</strong> e numa cópia neste aparelho, então sobrevivem a atualizar a página e trocar de celular. Não vale como ponto oficial.</p>
   </footer>
 </main>
 <script src="app.js"></script>

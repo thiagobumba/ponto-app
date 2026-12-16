@@ -9,7 +9,38 @@ let selectedId = state.employees[0]?.id;
 
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+let syncTimer = null;
+function setSync(msg) { const el = $("syncStatus"); if (el) el.textContent = msg; }
+async function pushRemote() {
+  try {
+    const r = await fetch("/api/state", { method: "PUT", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(state), keepalive: true });
+    setSync(r.ok ? "✓ Registros salvos no servidor" : "⚠ Não consegui salvar no servidor — cópia neste aparelho");
+    return r.ok;
+  } catch { setSync("⚠ Sem conexão com o servidor — cópia neste aparelho"); return false; }
+}
+const save = () => {
+  localStorage.setItem(KEY, JSON.stringify(state));
+  setSync("Salvando…");
+  clearTimeout(syncTimer); syncTimer = setTimeout(pushRemote, 600);
+};
+async function initRemote() {
+  try {
+    const r = await fetch("/api/state");
+    if (!r.ok) throw new Error(r.status);
+    const remote = await r.json();
+    const remoteEmpty = !remote.employees?.length && !remote.punches?.length;
+    const localHas = state.employees.length || state.punches.length;
+    if (remoteEmpty && localHas) { await pushRemote(); } // migra o que já estava no aparelho
+    else if (!remoteEmpty) {
+      state = remote;
+      if (!state.employees.some((e) => e.id === selectedId)) selectedId = state.employees[0]?.id;
+      localStorage.setItem(KEY, JSON.stringify(state));
+      setSync("✓ Registros carregados do servidor");
+    } else setSync("✓ Registros salvos no servidor");
+  } catch { setSync("⚠ Servidor indisponível — usando cópia neste aparelho"); }
+  render(); resetEditForm(); renderReport();
+}
 const employee = () => state.employees.find((e) => e.id === selectedId);
 const dayKey = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/Sao_Paulo" });
 const fmtTime = (ts) => new Date(ts).toLocaleTimeString("pt-BR",
@@ -79,6 +110,10 @@ function render() {
   }).join("");
   document.querySelectorAll("[data-edit]").forEach((b) =>
     b.addEventListener("click", () => startEdit(b.dataset.edit)));
+  const sel = $("reportEmployee"), cur = sel.value;
+  sel.innerHTML = `<option value="">Todos</option>` + state.employees.map(
+    (e) => `<option value="${e.id}">${esc(e.name)}</option>`).join("");
+  sel.value = [...sel.options].some((o) => o.value === cur) ? cur : "";
 }
 
 function getPosition() {
@@ -189,5 +224,102 @@ $("editDelete").addEventListener("click", () => {
   save(); resetEditForm(); feedback("Batida apagada.", true); render();
 });
 
-render(); resetEditForm();
+
+// ---------- Abas ----------
+function showTab(which) {
+  $("tabPonto").hidden = which !== "ponto";
+  $("tabRelatorio").hidden = which !== "relatorio";
+  $("tabBtnPonto").setAttribute("aria-selected", which === "ponto");
+  $("tabBtnRelatorio").setAttribute("aria-selected", which === "relatorio");
+  if (which === "relatorio") renderReport();
+}
+$("tabBtnPonto").addEventListener("click", () => showTab("ponto"));
+$("tabBtnRelatorio").addEventListener("click", () => showTab("relatorio"));
+
+// ---------- Relatório diário / semanal / mensal ----------
+let reportPeriod = "mensal";
+document.querySelectorAll("[data-period]").forEach((b) =>
+  b.addEventListener("click", () => {
+    reportPeriod = b.dataset.period;
+    document.querySelectorAll("[data-period]").forEach((x) =>
+      x.setAttribute("aria-pressed", x === b));
+    renderReport();
+  }));
+$("reportDate").addEventListener("change", renderReport);
+$("reportEmployee").addEventListener("change", renderReport);
+
+function reportRange() {
+  const ref = $("reportDate").value || dayKey(new Date());
+  const [y, m, d] = ref.split("-").map(Number);
+  const base = new Date(y, m - 1, d);
+  let start, end;
+  if (reportPeriod === "diario") { start = end = base; }
+  else if (reportPeriod === "semanal") {
+    const dow = (base.getDay() + 6) % 7; // segunda = 0
+    start = new Date(y, m - 1, d - dow); end = new Date(y, m - 1, d - dow + 6);
+  } else { start = new Date(y, m - 1, 1); end = new Date(y, m, 0); }
+  const key = (dt) => `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`;
+  return { start: key(start), end: key(end), startD: start, endD: end };
+}
+function reportRows() {
+  const { start, end } = reportRange();
+  const empId = $("reportEmployee").value;
+  const groups = new Map();
+  state.punches
+    .filter((p) => (!empId || p.employeeId === empId) &&
+      dayKey(new Date(p.ts)) >= start && dayKey(new Date(p.ts)) <= end)
+    .sort((a, b) => a.ts - b.ts)
+    .forEach((p) => {
+      const k = p.employeeId + "|" + dayKey(new Date(p.ts));
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(p);
+    });
+  return [...groups.entries()].map(([k, punches]) => {
+    const [employeeId, day] = k.split("|");
+    let ms = 0;
+    for (let i = 0; i + 1 < punches.length; i += 2) ms += punches[i + 1].ts - punches[i].ts;
+    return { employeeId, day, punches, ms };
+  }).sort((a, b) => a.day.localeCompare(b.day));
+}
+const fmtMs = (ms) => `${Math.floor(ms / 3600000)}h ${String(Math.floor(ms / 60000) % 60).padStart(2, "0")}min`;
+function renderReport() {
+  if (!$("reportDate").value) $("reportDate").value = dayKey(new Date());
+  const { startD, endD } = reportRange();
+  const fmtD = (dt) => dt.toLocaleDateString("pt-BR", { day: "2-digit", month: "long", year: "numeric" });
+  $("reportRange").textContent = reportPeriod === "diario" ? fmtD(startD)
+    : reportPeriod === "mensal" ? startD.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })
+    : `${fmtD(startD)} a ${fmtD(endD)}`;
+  const rows = reportRows();
+  const totalMs = rows.reduce((a, r) => a + r.ms, 0);
+  const totalPunches = rows.reduce((a, r) => a + r.punches.length, 0);
+  $("reportSummary").innerHTML = `
+    <div><strong>${fmtMs(totalMs)}</strong><span>horas no período</span></div>
+    <div><strong>${rows.length}</strong><span>dias com batida</span></div>
+    <div><strong>${totalPunches}</strong><span>batidas</span></div>`;
+  $("reportEmpty").style.display = rows.length ? "none" : "";
+  $("reportList").innerHTML = rows.map((r) => {
+    const e = state.employees.find((x) => x.id === r.employeeId);
+    const [y, m, d] = r.day.split("-");
+    return `<li><span><strong>${d}/${m}/${y}</strong> · ${esc(e ? e.name : "—")}
+      <span class="meta">${r.punches.map((p) => `${p.type} ${fmtTime(p.ts).slice(0, 5)}`).join(" · ")}</span></span>
+      <span class="time">${fmtMs(r.ms)}</span></li>`;
+  }).join("");
+}
+$("exportReportBtn").addEventListener("click", () => {
+  const rows = reportRows();
+  if (!rows.length) return feedback("Nada para exportar neste período.", false);
+  const out = [["data", "funcionario", "batidas", "total_dia"]];
+  rows.forEach((r) => {
+    const e = state.employees.find((x) => x.id === r.employeeId);
+    out.push([r.day.split("-").reverse().join("/"), e ? e.name : "",
+      r.punches.map((p) => `${p.type} ${fmtTime(p.ts)}`).join(" | "), fmtMs(r.ms)]);
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob(["﻿" + out.map((r) => r.join(";")).join("\n")],
+    { type: "text/csv;charset=utf-8" }));
+  a.download = `relatorio-ponto-${reportPeriod}-${$("reportDate").value}.csv`; a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+render(); resetEditForm(); initRemote();
 setInterval(render, 60000); // atualiza "em andamento" e vira o dia sem recarregar
