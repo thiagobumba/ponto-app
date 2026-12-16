@@ -1,5 +1,6 @@
 {
   "name": "ponto-app",
+  "version": "0.3.1",
   "private": true,
   "dependencies": { "@netlify/blobs": "^11.1.13" }
 }
