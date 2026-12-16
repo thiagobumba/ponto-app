@@ -2,6 +2,11 @@
 
 Regra de versionamento (Thiago, 2026-12-16): **ação corretiva = bugfix** (sobe o patch, ex.: 0.3.0 → 0.3.1); **ação evolutiva = feature** (sobe o minor, ex.: 0.3.0 → 0.4.0).
 
+## v0.3.2 — 2026-12-16
+
+### Bugfixes
+- Release recriada no commit certo (a v0.3.1 tinha sido publicada a partir de um commit anterior ao versionamento).
+
 ## v0.3.1 — 2026-12-16
 
 ### Bugfixes
