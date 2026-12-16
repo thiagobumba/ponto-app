@@ -1,14 +1,7 @@
 "use strict";
-const KEY = "pontoApp.v1";
+const KEY = "pontoApp.v2"; // v2: sem funcionários de demonstração
 const SEQUENCE = ["Entrada", "Saída para almoço", "Volta do almoço", "Saída"];
-const seed = () => ({
-  employees: [
-    { id: "e1", name: "Maria Silva", role: "Demonstração", pin: "1234", demo: true },
-    { id: "e2", name: "João Santos", role: "Demonstração", pin: "2345", demo: true },
-    { id: "e3", name: "Ana Costa", role: "Demonstração", pin: "3456", demo: true },
-  ],
-  punches: [],
-});
+const seed = () => ({ employees: [], punches: [] });
 let state;
 try { state = JSON.parse(localStorage.getItem(KEY)) || seed(); }
 catch { state = seed(); }
@@ -55,12 +48,12 @@ function workedLabel(punches) {
 }
 
 function render() {
-  $("employees").innerHTML = state.employees.map((e) => `
+  $("employees").innerHTML = state.employees.length ? state.employees.map((e) => `
     <button type="button" class="employee" role="option" data-id="${e.id}"
       aria-selected="${e.id === selectedId}">
       <strong>${esc(e.name)}</strong>
       <span>${esc(e.role || "Funcionário")}${e.demo ? ` · PIN ${e.pin}` : ""}</span>
-    </button>`).join("");
+    </button>`).join("") : `<p class="empty">Nenhum funcionário cadastrado ainda. Use o formulário abaixo.</p>`;
   document.querySelectorAll(".employee").forEach((b) =>
     b.addEventListener("click", () => { selectedId = b.dataset.id; $("pin").value = ""; feedback("", true); render(); }));
 
@@ -138,7 +131,7 @@ $("exportBtn").addEventListener("click", () => {
 
 $("resetBtn").addEventListener("click", () => {
   if (!confirm("Apagar funcionários e batidas salvos neste aparelho?")) return;
-  state = seed(); selectedId = state.employees[0].id; save();
+  state = seed(); selectedId = state.employees[0]?.id; save();
   feedback("Dados do protótipo apagados.", true); render();
 });
 
