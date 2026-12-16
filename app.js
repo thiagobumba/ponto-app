@@ -10,6 +10,7 @@ let selectedId = state.employees[0]?.id;
 const $ = (id) => document.getElementById(id);
 const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 let syncTimer = null;
+let remoteReady = false, dirtyBeforeReady = false;
 function setSync(msg) { const el = $("syncStatus"); if (el) el.textContent = msg; }
 async function pushRemote() {
   try {
@@ -21,8 +22,17 @@ async function pushRemote() {
 }
 const save = () => {
   localStorage.setItem(KEY, JSON.stringify(state));
+  if (!remoteReady) dirtyBeforeReady = true;
   setSync("Salvando…");
-  clearTimeout(syncTimer); syncTimer = setTimeout(pushRemote, 600);
+  clearTimeout(syncTimer);
+  // Não envia antes de carregar o servidor, senão uma cópia local antiga sobrescreve os registros de outro aparelho.
+  const schedule = () => { syncTimer = setTimeout(() => remoteReady ? pushRemote() : schedule(), 600); };
+  schedule();
+};
+const mergeById = (remoteList, localList) => {
+  const byId = new Map((remoteList || []).map((x) => [x.id, x]));
+  (localList || []).forEach((x) => byId.set(x.id, x)); // alteração local recente vence
+  return [...byId.values()];
 };
 async function initRemote() {
   try {
@@ -33,12 +43,18 @@ async function initRemote() {
     const localHas = state.employees.length || state.punches.length;
     if (remoteEmpty && localHas) { await pushRemote(); } // migra o que já estava no aparelho
     else if (!remoteEmpty) {
-      state = remote;
+      // Se bateu/editou enquanto o servidor carregava, mescla em vez de sobrescrever e perder a batida.
+      state = dirtyBeforeReady
+        ? { employees: mergeById(remote.employees, state.employees),
+            punches: mergeById(remote.punches, state.punches) }
+        : remote;
       if (!state.employees.some((e) => e.id === selectedId)) selectedId = state.employees[0]?.id;
       localStorage.setItem(KEY, JSON.stringify(state));
-      setSync("✓ Registros carregados do servidor");
+      if (dirtyBeforeReady) await pushRemote();
+      else setSync("✓ Registros carregados do servidor");
     } else setSync("✓ Registros salvos no servidor");
   } catch { setSync("⚠ Servidor indisponível — usando cópia neste aparelho"); }
+  remoteReady = true; dirtyBeforeReady = false;
   render(); resetEditForm(); renderReport();
 }
 const employee = () => state.employees.find((e) => e.id === selectedId);
@@ -169,9 +185,9 @@ $("exportBtn").addEventListener("click", () => {
 });
 
 $("resetBtn").addEventListener("click", () => {
-  if (!confirm("Apagar funcionários e batidas salvos neste aparelho?")) return;
+  if (!confirm("Apagar TODOS os funcionários e batidas do servidor e deste aparelho? Isso vale para todos os celulares que usam o app e não tem volta.")) return;
   state = seed(); selectedId = state.employees[0]?.id; save();
-  feedback("Dados do protótipo apagados.", true); render();
+  feedback("Dados apagados do servidor e deste aparelho.", true); render();
 });
 
 
@@ -278,7 +294,10 @@ function reportRows() {
     const [employeeId, day] = k.split("|");
     let ms = 0;
     for (let i = 0; i + 1 < punches.length; i += 2) ms += punches[i + 1].ts - punches[i].ts;
-    return { employeeId, day, punches, ms };
+    const incomplete = punches.length % 2 === 1;
+    const ongoing = incomplete && day === dayKey(new Date());
+    if (ongoing) ms += Date.now() - punches.at(-1).ts; // igual ao "Hoje": conta até agora
+    return { employeeId, day, punches, ms, incomplete, ongoing };
   }).sort((a, b) => a.day.localeCompare(b.day));
 }
 const fmtMs = (ms) => `${Math.floor(ms / 3600000)}h ${String(Math.floor(ms / 60000) % 60).padStart(2, "0")}min`;
@@ -294,7 +313,7 @@ function renderReport() {
   const totalPunches = rows.reduce((a, r) => a + r.punches.length, 0);
   $("reportSummary").innerHTML = `
     <div><strong>${fmtMs(totalMs)}</strong><span>horas no período</span></div>
-    <div><strong>${rows.length}</strong><span>dias com batida</span></div>
+    <div><strong>${new Set(rows.map((r) => r.day)).size}</strong><span>dias com batida</span></div>
     <div><strong>${totalPunches}</strong><span>batidas</span></div>`;
   $("reportEmpty").style.display = rows.length ? "none" : "";
   $("reportList").innerHTML = rows.map((r) => {
@@ -302,7 +321,7 @@ function renderReport() {
     const [y, m, d] = r.day.split("-");
     return `<li><span><strong>${d}/${m}/${y}</strong> · ${esc(e ? e.name : "—")}
       <span class="meta">${r.punches.map((p) => `${p.type} ${fmtTime(p.ts).slice(0, 5)}`).join(" · ")}</span></span>
-      <span class="time">${fmtMs(r.ms)}</span></li>`;
+      <span class="time">${fmtMs(r.ms)}${r.ongoing ? " (em andamento)" : r.incomplete ? " (incompleto)" : ""}</span></li>`;
   }).join("");
 }
 $("exportReportBtn").addEventListener("click", () => {
