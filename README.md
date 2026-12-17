@@ -9,7 +9,7 @@ Batida de ponto no navegador, sem PIN: selecionar a pessoa e registrar entrada, 
 **No ar:** https://ponto-app-z.netlify.app/ — cada push no repo `thiagobumba/ponto-app` republica sozinho no Netlify.
 
 ## Versionamento
-Ação corretiva = bugfix (sobe patch); ação evolutiva = feature (sobe minor). Histórico em `CHANGELOG.md`. Versão atual: **v0.3.1**.
+Ação corretiva = bugfix (sobe patch); ação evolutiva = feature (sobe minor). Histórico e versão atual em `CHANGELOG.md`.
 
 ## Design
 Padrão Apple + grid de 8pt; skill ui-ux-pro-max consultada (ferramenta de produtividade mobile, minimal, alvos de toque ≥ 48px, contraste e safe-area).
